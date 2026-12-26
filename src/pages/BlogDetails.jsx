@@ -1,115 +1,57 @@
-import React, { useEffect, useState, useRef } from 'react';
-import { useParams, Link } from 'react-router-dom';
-import { Calendar, Facebook, Twitter, Linkedin, Share2, ArrowRight, ChevronRight, Loader2, CheckCircle, AlertCircle, User, Quote } from 'lucide-react';
-import { motion } from 'framer-motion';
-import ReCAPTCHA from 'react-google-recaptcha';
+import React, { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { fetchBlogById, fetchBlogs, fetchBlogCategories, submitContactMessage, resolveMediaUrl } from '../api';
+import { Facebook, Link2, Linkedin, Twitter } from 'lucide-react';
+import { fetchBlogById, fetchBlogs, resolveMediaUrl } from '../api';
+import Loader from '../components/Loader';
 import SEO from '../components/SEO';
-import PageHeader from '../components/ui/PageHeader';
+import { Pill } from '../components/site/Buttons';
+import Contents from '../components/site/Contents';
+import { Lines, LitText } from '../components/site/Motion';
+import PageHero from '../components/site/PageHero';
+import Shape from '../components/site/Reveal';
 import { useCompany } from '../context/CompanyContext';
-import { PHOTOS } from '../config/photos';
 
 const BlogDetails = () => {
   const { company: COMPANY } = useCompany();
   const { id } = useParams();
-  const [blog, setBlog] = useState(null);
-  const [otherBlogs, setOtherBlogs] = useState([]);
-  const [categories, setCategories] = useState([]);
-  const [loadedId, setLoadedId] = useState(null);
-  const loading = loadedId !== id;
-
-  const [formData, setFormData] = useState({ name: '', email: '' });
-  const [status, setStatus] = useState('idle');
-  const captchaRef = useRef(null);
+  const [{ loaded, blog, others = [] }, setState] = useState({});
 
   useEffect(() => {
     let active = true;
-    window.scrollTo(0, 0);
-
-    Promise.all([fetchBlogById(id), fetchBlogs(), fetchBlogCategories()])
-      .then(([detailRes, listRes, catRes]) => {
-        if (!active) return;
-        setBlog(detailRes.data);
-        setOtherBlogs((listRes.data || []).filter((b) => b.id !== detailRes.data.id));
-        setCategories(catRes.data || []);
-        setLoadedId(id);
-      })
+    Promise.all([fetchBlogById(id), fetchBlogs().catch(() => ({ data: [] }))])
+      .then(([one, all]) => active && setState({ loaded: id, blog: one.data, others: (all.data || []).filter((b) => b.id !== one.data.id).slice(0, 2) }))
       .catch((err) => {
-        if (!active) return;
-        console.error('Error fetching blog details:', err);
-        setLoadedId(id);
+        console.error('Error fetching article:', err);
+        if (active) setState({ loaded: id });
       });
     return () => {
       active = false;
     };
   }, [id]);
 
-  const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!formData.name || !formData.email) {
-      toast.error('Please fill in all required fields.');
-      return;
-    }
-
-    const token = captchaRef.current?.getValue();
-    if (!token) {
-      toast.error('Please verify that you are not a robot.');
-      return;
-    }
-
-    setStatus('loading');
-
-    try {
-      await submitContactMessage({
-        name: formData.name,
-        email: formData.email,
-        service: 'Blog Reader Inquiry',
-        message: `Reader requested a consultation while reading "${blog?.title}".`,
-        source: 'Blog Details Page',
-      });
-
-      setStatus('success');
-      toast.success("Message sent successfully! We'll be in touch.");
-      setFormData({ name: '', email: '' });
-      captchaRef.current?.reset();
-      setTimeout(() => setStatus('idle'), 5000);
-    } catch (error) {
-      console.error('Error:', error);
-      setStatus('error');
-      toast.error('Something went wrong. Please try again.');
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="min-h-[60vh] pt-36 pb-20 flex items-center justify-center">
-        <Loader2 size={40} className="animate-spin text-brand-rose" />
-      </div>
-    );
-  }
-
+  if (loaded !== id) return <div className="min-h-screen pt-40"><Loader /></div>;
   if (!blog) {
     return (
-      <div className="min-h-[60vh] pt-36 pb-20 container-site text-center">
-        <h1 className="heading-lg">Article not found</h1>
-        <p className="mt-3 text-ink-muted">The article you requested could not be found.</p>
-        <Link to="/blogs" className="btn-primary mt-8">
-          Return to Insights
-        </Link>
-      </div>
+      <PageHero title="We could not find that article" text="It may have moved, or the address has a typing mistake." view="garden" tall>
+        <Pill to="/blogs">See all articles</Pill>
+      </PageHero>
     );
   }
 
-  const shareUrl = encodeURIComponent(`${COMPANY.siteUrl}/blogs/${blog.id}`);
-  const shareTitle = encodeURIComponent(blog.title || '');
+  const url = `${COMPANY.siteUrl}/blogs/${blog.id}`;
+  const [u, t] = [encodeURIComponent(url), encodeURIComponent(blog.title)];
+  const share = [
+    { label: 'Share on X', Icon: Twitter, href: `https://twitter.com/intent/tweet?url=${u}&text=${t}` },
+    { label: 'Share on LinkedIn', Icon: Linkedin, href: `https://www.linkedin.com/sharing/share-offsite/?url=${u}` },
+    { label: 'Share on Facebook', Icon: Facebook, href: `https://www.facebook.com/sharer/sharer.php?u=${u}` },
+  ];
+  const copy = () =>
+    navigator.clipboard.writeText(url).then(() => toast.success('Link copied'), () => toast.error('The link could not be copied.'));
+  const sections = (blog.sections || []).map((s, i) => ({ ...s, anchor: `part-${i + 1}` }));
 
   return (
-    <div className="overflow-hidden">
+    <>
       <SEO
         title={`${blog.title} | ${COMPANY.legalName}`}
         description={
@@ -163,313 +105,66 @@ const BlogDetails = () => {
           },
         }}
       />
+      <PageHero title={blog.title} text={[blog.author, blog.date].filter(Boolean).join(', ')} size="t-2" view="garden" />
 
-      <PageHeader
-        eyebrow={blog.category || 'Insights'}
-        title={blog.title}
-        breadcrumbs={[
-          { label: 'Insights', to: '/blogs' },
-          { label: blog.title },
-        ]}
-      >
-        <div className="flex flex-wrap items-center gap-5 text-sm text-white/75">
-          {blog.author && (
-            <span className="inline-flex items-center gap-2">
-              <User size={15} className="text-brand-rose" /> {blog.author}
-            </span>
-          )}
-          {blog.date && (
-            <span className="inline-flex items-center gap-2">
-              <Calendar size={15} className="text-brand-rose" /> {blog.date}
-            </span>
-          )}
+      {blog.intro && (
+        <section className="wrap pt-[clamp(56px,7vw,110px)]">
+          <LitText className="t-2 max-w-[24em] lg:ml-[calc(280px+7vw)]">{blog.intro}</LitText>
+        </section>
+      )}
+      {blog.image && (
+        <Shape src={resolveMediaUrl(blog.image)} alt="" shape="cut-br" from="left" className="mr-[var(--gut)] mt-[clamp(40px,5vw,80px)] aspect-[16/10] md:aspect-[21/10]" />
+      )}
+
+      <section className="sec wrap grid items-start gap-10 lg:grid-cols-[280px_1fr] lg:gap-[7vw]">
+        <div className="lg:h-full">
+          {sections.length > 1 && <Contents items={sections.map((s) => ({ id: s.anchor, label: s.title }))} />}
         </div>
-      </PageHeader>
-
-      <section className="section bg-white">
-        <div className="container-site">
-          <div className="grid lg:grid-cols-[1fr_340px] gap-12 lg:gap-16 items-start">
-            {/* Article Content */}
-            <motion.article initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-              {blog.image && (
-                <div className="rounded-3xl overflow-hidden shadow-soft mb-10 aspect-[16/9] max-h-[440px] bg-brand-light">
-                  <img src={resolveMediaUrl(blog.image)} alt={blog.title} className="w-full h-full object-cover" />
-                </div>
-              )}
-
-              {blog.intro && <p className="lead text-ink mb-8">{blog.intro}</p>}
-
-              <div className="space-y-8">
-                {blog.sections?.map((section, idx) => (
-                  <div key={idx}>
-                    <h2 className="heading-md mb-3">{section.title}</h2>
-                    <p className="text-ink-muted leading-relaxed text-base sm:text-lg">{section.text}</p>
-                  </div>
-                ))}
-              </div>
-
-              <div className="grid sm:grid-cols-2 gap-5 my-12">
-                <img
-                  src={PHOTOS.blogVisualLeft}
-                  className="rounded-2xl shadow-soft aspect-[4/3] object-cover w-full"
-                  alt="Software engineering workflow"
-                />
-                <img
-                  src={PHOTOS.blogVisualRight}
-                  className="rounded-2xl shadow-soft aspect-[4/3] object-cover w-full"
-                  alt="Technical architecture discussion"
-                />
-              </div>
-
-              {/* Callout Quote */}
-              <figure className="rounded-2xl bg-brand-navy text-white p-8 md:p-10 my-12 relative overflow-hidden">
-                <Quote size={32} className="text-brand-rose/60 mb-4" />
-                <blockquote className="font-display text-xl md:text-2xl font-medium leading-snug text-white">
-                  &ldquo;Great software is rarely about complexity — it is about clarity, reliability, and solving real human and business problems.&rdquo;
-                </blockquote>
-                <figcaption className="mt-4 text-sm text-white/60">
-                  — Engineering Desk, {COMPANY.legalName}
-                </figcaption>
-              </figure>
-
-              {/* Best Practices */}
-              {blog.practices?.length > 0 && (
-                <div className="mb-12">
-                  <h3 className="heading-md mb-6">Key takeaways</h3>
-                  <div className="grid sm:grid-cols-3 gap-5">
-                    {blog.practices.map((practice, idx) => (
-                      <div key={idx} className="card p-6">
-                        <span className="inline-flex w-9 h-9 rounded-lg bg-brand-rose-light text-brand-rose items-center justify-center font-display font-bold text-sm mb-4">
-                          {String(idx + 1).padStart(2, '0')}
-                        </span>
-                        <h4 className="font-display font-bold text-ink mb-2">{practice.title}</h4>
-                        <p className="text-sm text-ink-muted leading-relaxed">{practice.text}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Tags & Share */}
-              <div className="border-y border-line py-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-subtle mr-1">Tags:</span>
-                  {['Technology', 'Engineering', 'Strategy'].map((tag) => (
-                    <span
-                      key={tag}
-                      className="text-xs font-medium bg-brand-light border border-line text-ink px-3 py-1 rounded-full"
-                    >
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-subtle inline-flex items-center gap-1.5">
-                    <Share2 size={14} /> Share
-                  </span>
-                  <div className="flex gap-2">
-                    <a
-                      href={`https://www.facebook.com/sharer/sharer.php?u=${shareUrl}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label="Share on Facebook"
-                      className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-line text-ink-muted hover:border-brand-rose hover:text-brand-rose transition-colors"
-                    >
-                      <Facebook size={15} />
-                    </a>
-                    <a
-                      href={`https://twitter.com/intent/tweet?url=${shareUrl}&text=${shareTitle}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label="Share on X"
-                      className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-line text-ink-muted hover:border-brand-rose hover:text-brand-rose transition-colors"
-                    >
-                      <Twitter size={15} />
-                    </a>
-                    <a
-                      href={`https://www.linkedin.com/sharing/share-offsite/?url=${shareUrl}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label="Share on LinkedIn"
-                      className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-line text-ink-muted hover:border-brand-rose hover:text-brand-rose transition-colors"
-                    >
-                      <Linkedin size={15} />
-                    </a>
-                  </div>
-                </div>
-              </div>
-            </motion.article>
-
-            {/* Sidebar */}
-            <aside className="sticky top-28 space-y-6">
-              <div className="card p-6">
-                <h3 className="font-display text-base font-bold text-ink mb-4">Topics</h3>
-                <ul className="divide-y divide-line">
-                  {(categories.length > 0
-                    ? categories.map((c) => c.name)
-                    : ['Software Engineering', 'Digital Strategy', 'UI/UX Design']
-                  ).map((cat) => (
-                    <li key={cat}>
-                      <Link
-                        to={`/blogs?category=${encodeURIComponent(cat)}`}
-                        className="flex justify-between items-center py-2.5 text-sm text-ink-muted hover:text-brand-rose transition-colors"
-                      >
-                        <span>{cat}</span>
-                        <ChevronRight size={14} />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              {otherBlogs.length > 0 && (
-                <div className="card p-6">
-                  <h3 className="font-display text-base font-bold text-ink mb-4">Recent insights</h3>
-                  <div className="space-y-4">
-                    {otherBlogs.slice(0, 3).map((post) => (
-                      <Link key={post.id} to={`/blogs/${post.id}`} className="flex gap-3.5 group">
-                        {post.image ? (
-                          <img
-                            src={resolveMediaUrl(post.image)}
-                            alt={post.title}
-                            className="w-16 h-16 object-cover rounded-lg shrink-0 bg-brand-light"
-                          />
-                        ) : (
-                          <span className="w-16 h-16 rounded-lg shrink-0 bg-brand-navy text-white font-display font-bold text-lg flex items-center justify-center">
-                            {post.title?.charAt(0)}
-                          </span>
-                        )}
-                        <div className="min-w-0">
-                          <span className="text-xs text-brand-rose font-semibold block mb-1">{post.date}</span>
-                          <h4 className="font-semibold text-sm text-ink group-hover:text-brand-rose transition-colors line-clamp-2">
-                            {post.title}
-                          </h4>
-                        </div>
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Consultation Form */}
-              <div className="rounded-2xl bg-brand-navy text-white p-7 relative overflow-hidden">
-                <div
-                  className="absolute -top-20 -right-20 w-44 h-44 bg-brand-rose/25 rounded-full blur-3xl pointer-events-none"
-                  aria-hidden="true"
-                />
-                <div className="relative">
-                  <h3 className="font-display text-xl font-bold text-white">Bring your idea to life</h3>
-                  <p className="mt-2 text-sm text-white/65">
-                    Contact {COMPANY.legalName} for a free technical consultation.
-                  </p>
-
-                  <form onSubmit={handleSubmit} className="space-y-3 mt-5">
-                    <input
-                      type="text"
-                      name="name"
-                      value={formData.name}
-                      onChange={handleChange}
-                      placeholder="Your name *"
-                      required
-                      className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/45 focus:outline-none focus:border-brand-rose"
-                    />
-                    <input
-                      type="email"
-                      name="email"
-                      value={formData.email}
-                      onChange={handleChange}
-                      placeholder="Work email *"
-                      required
-                      className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/45 focus:outline-none focus:border-brand-rose"
-                    />
-
-                    <div className="origin-left scale-[0.85]">
-                      <ReCAPTCHA ref={captchaRef} sitekey={import.meta.env.VITE_RECAPTCHA_SITE_KEY} theme="dark" />
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={status === 'loading' || status === 'success'}
-                      className={`w-full py-3 rounded-lg font-semibold text-sm transition flex items-center justify-center gap-2 ${status === 'success'
-                        ? 'bg-emerald-600 text-white cursor-default'
-                        : status === 'error'
-                          ? 'bg-red-600 text-white'
-                          : 'bg-brand-rose text-white hover:bg-brand-rose-dark'
-                        }`}
-                    >
-                      {status === 'loading' ? (
-                        <Loader2 className="animate-spin" size={16} />
-                      ) : status === 'success' ? (
-                        <>
-                          <CheckCircle size={16} /> Request Sent
-                        </>
-                      ) : status === 'error' ? (
-                        <>
-                          <AlertCircle size={16} /> Failed
-                        </>
-                      ) : (
-                        'Get Free Quote'
-                      )}
-                    </button>
-                  </form>
-                </div>
-              </div>
-            </aside>
-          </div>
-
-          {/* Related Articles */}
-          {otherBlogs.length > 0 && (
-            <div className="mt-20 pt-14 border-t border-line">
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
-                <div>
-                  <span className="eyebrow">Keep reading</span>
-                  <h2 className="heading-lg mt-3">Related insights</h2>
-                </div>
-                <Link to="/blogs" className="btn-outline w-fit">
-                  All articles <ArrowRight size={16} />
-                </Link>
-              </div>
-              <div className="grid md:grid-cols-3 gap-6">
-                {otherBlogs.slice(0, 3).map((post) => (
-                  <article key={post.id} className="card-hover group overflow-hidden flex flex-col">
-                    <Link to={`/blogs/${post.id}`} className="block aspect-[16/10] overflow-hidden bg-brand-navy/95">
-                      {post.image ? (
-                        <img
-                          src={resolveMediaUrl(post.image)}
-                          alt={post.title}
-                          className="w-full h-full object-cover transition duration-500 group-hover:scale-105"
-                        />
-                      ) : (
-                        <div className="w-full h-full bg-grid-light flex items-end p-5">
-                          <span className="font-display font-bold text-white/80 line-clamp-2">{post.title}</span>
-                        </div>
-                      )}
-                    </Link>
-                    <div className="p-6 flex flex-col flex-1">
-                      <div className="flex items-center gap-3 text-xs text-ink-subtle mb-2.5">
-                        <span className="inline-flex items-center gap-1">
-                          <Calendar size={12} /> {post.date}
-                        </span>
-                        {post.category && <span className="text-brand-rose font-semibold">{post.category}</span>}
-                      </div>
-                      <h3 className="font-display font-bold text-lg text-ink group-hover:text-brand-rose transition-colors line-clamp-2 flex-1">
-                        <Link to={`/blogs/${post.id}`}>{post.title}</Link>
-                      </h3>
-                      <Link
-                        to={`/blogs/${post.id}`}
-                        className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-rose"
-                      >
-                        Read more <ArrowRight size={14} />
-                      </Link>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
+        <article className="min-w-0">
+          {sections.map((s) => (
+            <section key={s.anchor} id={s.anchor} className="mb-12 scroll-mt-28">
+              <h2 className="t-3">{s.title}</h2>
+              <p className="mt-4 max-w-[68ch] whitespace-pre-line leading-[1.75]">{s.text}</p>
+            </section>
+          ))}
+          <ul className="flex flex-wrap items-center gap-3 border-t border-line pt-8">
+            {share.map((s) => (
+              <li key={s.label}><a href={s.href} target="_blank" rel="noopener noreferrer" aria-label={s.label} className="round !h-12 !w-12"><s.Icon size={18} /></a></li>
+            ))}
+            <li><button type="button" onClick={copy} aria-label="Copy the link" className="round !h-12 !w-12"><Link2 size={18} /></button></li>
+          </ul>
+        </article>
       </section>
-    </div>
+
+      {blog.practices?.length > 0 && (
+        <section className="sec wrap rounded-tr-[clamp(90px,15vw,230px)] bg-panel">
+          <Lines lines={['In short']} />
+          <ul className="mt-9 grid gap-x-8 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(220px,1fr))]">
+            {blog.practices.map((p) => (
+              <li key={p.id || p.title} className="border-t border-hair py-6">
+                <h3 className="t-4">{p.title}</h3>
+                <p className="mt-2 max-w-[56ch] text-muted">{p.text}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {others.length > 0 && (
+        <section className="sec wrap">
+          <Lines lines={['Read next']} />
+          <div className="mt-10 grid gap-8 sm:grid-cols-[1.2fr_1fr]">
+            {others.map((b, i) => (
+              <Link key={b.id} to={`/blogs/${b.id}`} className={i ? 'sm:mt-16' : ''}>
+                <Shape src={b.image && resolveMediaUrl(b.image)} shape={i ? 'cut-bl-in' : 'cut-tr-in'} className="aspect-[16/9]" />
+                <h3 className="t-3 mt-5">{b.title}</h3>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+      {others.length === 0 && <div className="h-[clamp(48px,7vw,110px)]" />}
+    </>
   );
 };
 

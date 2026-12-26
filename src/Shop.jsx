@@ -1,95 +1,101 @@
-import React, { useState, useEffect } from 'react';
-import { ShoppingBag, Clock, ShieldCheck, ArrowLeft, CheckCircle, Loader2, ArrowRight } from 'lucide-react';
-import { motion } from 'framer-motion';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion as Motion } from 'framer-motion';
+import { MessageCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
-import MpesaModal from './MpesaModal';
-import SEO from './components/SEO';
 import { fetchProducts, resolveMediaUrl } from './api';
+import Loader from './components/Loader';
+import SEO from './components/SEO';
+import { Pill } from './components/site/Buttons';
+import { Lines, Tilt } from './components/site/Motion';
+import PageHero from './components/site/PageHero';
+import Shape from './components/site/Reveal';
 import { useCompany } from './context/CompanyContext';
+import MpesaModal from './MpesaModal';
 
-const ProductCard = ({ item, index, onBuy }) => {
-  const [mySize, setMySize] = useState('');
+const SWATCH = { beige: '#d6cfb4', sand: '#d6cfb4', black: '#17181a', white: '#ffffff', burgundy: '#6d1022', navy: '#16233c', grey: '#8d9096' };
 
-  const handlePreOrderClick = () => {
-    if (!mySize) {
-      toast.error('Please select a size first');
-      return;
-    }
-    onBuy(item, mySize);
-  };
+// "Nexora 'Source Code' Hoodie (Beige)" is one garment in one colour.
+const read = (p) => {
+  const colour = p.name.match(/\(([^)]+)\)\s*$/)?.[1] || '';
+  const title = p.name.replace(/\s*\([^)]*\)\s*$/, '').replace(/^Nexora\s+/i, '').replace(/['‘’"]/g, '').replace(/T-Shirts?/i, 'tee').replace(/Hoodies?/i, 'hoodie');
+  return { ...p, colour, title };
+};
+const kes = (n) => `KES ${Number(n).toLocaleString()}`;
+
+const Featured = ({ item, colours, onPick, onBuy }) => {
+  const [size, setSize] = useState('');
+  const [asked, setAsked] = useState(false);
+  const sizes = item.sizes?.length ? item.sizes : ['S', 'M', 'L', 'XL', 'XXL'];
 
   return (
-    <motion.article
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: index * 0.08 }}
-      className="card-hover group flex flex-col p-5"
-    >
-      <div className="bg-brand-light rounded-xl p-6 mb-5 relative overflow-hidden flex items-center justify-center min-h-[240px]">
-        {item.image ? (
-          <img
-            src={resolveMediaUrl(item.image)}
-            alt={item.name}
-            className="w-full h-60 object-contain mix-blend-multiply transition-transform duration-500 group-hover:scale-105"
-          />
-        ) : (
-          <ShoppingBag size={48} className="text-ink-subtle/40" />
+    <section className="grid items-center gap-10 md:grid-cols-2 md:gap-[5vw]">
+      <Tilt max={4} className="mr-[var(--gut)] md:mr-0">
+        <div className="cut-tr relative aspect-square overflow-hidden bg-[#dcdcdc]">
+          <AnimatePresence initial={false}>
+            <Motion.img
+              key={item.id}
+              src={resolveMediaUrl(item.image)}
+              alt={item.name}
+              initial={{ clipPath: 'inset(100% 0% 0% 0%)', scale: 1.08 }}
+              animate={{ clipPath: 'inset(0% 0% 0% 0%)', scale: 1 }}
+              exit={{ opacity: 0.99 }}
+              transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+          </AnimatePresence>
+        </div>
+      </Tilt>
+      <div className="px-[var(--gut)] md:pl-0">
+        <h2 className="t-1">{item.title}</h2>
+        <p className="copy mt-5">{item.tag ? `${item.tag}. ` : ''}Ships in {(item.ships_in || '3-5 Days').toLowerCase().replace('-', ' to ')}.</p>
+        <p className="t-2 mt-5">{kes(item.price)}</p>
+
+        {colours.length > 1 && (
+          <fieldset className="mt-7">
+            <legend className="label">Colour: {item.colour}</legend>
+            <div className="flex flex-wrap gap-3">
+              {colours.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  aria-label={c.colour}
+                  aria-pressed={c.id === item.id}
+                  onClick={() => onPick(c)}
+                  className={`h-12 w-12 rounded-full border-[3px] border-bg outline outline-2 transition-[outline-color,transform] active:scale-90 ${c.id === item.id ? 'outline-accent' : 'outline-line hover:outline-muted'}`}
+                  style={{ background: SWATCH[c.colour.toLowerCase()] || '#999' }}
+                />
+              ))}
+            </div>
+          </fieldset>
         )}
-        <span className="absolute top-3.5 left-3.5 bg-white/95 backdrop-blur border border-line text-[11px] font-semibold uppercase tracking-wider px-3 py-1 rounded-full text-ink">
-          {item.tag || 'New Drop'}
-        </span>
+
+        <fieldset className="mt-7">
+          <legend className="label">Size</legend>
+          <div className="flex flex-wrap gap-2.5">
+            {sizes.map((s) => (
+              <button
+                key={s}
+                type="button"
+                aria-pressed={size === s}
+                onClick={() => setSize(s)}
+                className={`h-[52px] min-w-[58px] rounded-[14px] border px-4 font-semibold transition-colors ${size === s ? 'border-inv bg-inv text-inv-ink' : 'border-line hover:border-ink'}`}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+          {asked && !size && <p role="alert" className="mt-3 font-semibold text-accent">Choose a size first.</p>}
+        </fieldset>
+
+        <Pill onClick={() => (size ? onBuy(item, size) : setAsked(true))} className="mt-8">Order with M-Pesa</Pill>
       </div>
-
-      <div className="flex flex-col flex-1 px-1">
-        <h3 className="font-display text-lg font-bold text-ink leading-snug">{item.name}</h3>
-
-        <div className="flex justify-between items-center mt-2 mb-5">
-          <span className="font-display text-2xl font-extrabold text-brand-rose">
-            KES {parseFloat(item.price).toLocaleString()}
-          </span>
-          <span className="text-xs text-ink-subtle inline-flex items-center gap-1 bg-brand-light px-2.5 py-1 rounded-md">
-            <Clock size={12} /> {item.ships_in || '3–5 Days'}
-          </span>
-        </div>
-
-        <p className="text-xs font-semibold text-ink-subtle uppercase tracking-wider mb-2">Select size</p>
-        <div className="flex flex-wrap gap-2 mb-6">
-          {(item.sizes || ['S', 'M', 'L', 'XL', 'XXL']).map((size) => (
-            <button
-              type="button"
-              key={size}
-              onClick={() => setMySize(size)}
-              className={`w-10 h-10 text-xs font-bold rounded-lg border transition-all ${
-                mySize === size
-                  ? 'bg-brand-navy text-white border-brand-navy'
-                  : 'bg-white text-ink-muted border-line hover:border-ink hover:text-ink'
-              }`}
-            >
-              {size}
-            </button>
-          ))}
-        </div>
-
-        <button
-          type="button"
-          onClick={handlePreOrderClick}
-          className="btn-primary w-full mt-auto"
-        >
-          <ShoppingBag size={17} />
-          Pre-order now
-        </button>
-
-        <p className="mt-3.5 text-center text-[11px] text-ink-subtle font-medium inline-flex items-center justify-center gap-1.5">
-          <ShieldCheck size={13} className="text-brand-rose" /> Secured by Safaricom Daraja API
-        </p>
-      </div>
-    </motion.article>
+    </section>
   );
 };
 
 const ReceiptView = ({ transaction, item, size, onBack }) => {
   const { company: COMPANY } = useCompany();
-  const date = new Date().toLocaleString();
+  const [date] = useState(() => new Date().toLocaleString());
 
   const handleWhatsApp = () => {
     const message = `*${COMPANY.legalName.toUpperCase()} — SHOP RECEIPT*
@@ -106,91 +112,62 @@ const ReceiptView = ({ transaction, item, size, onBack }) => {
     window.open(url, '_blank');
   };
 
-  return (
-    <div className="min-h-screen bg-brand-light flex items-center justify-center p-4 font-sans">
-      <div className="card w-full max-w-md overflow-hidden shadow-lift">
-        <div className="bg-brand-navy p-8 text-center relative overflow-hidden">
-          <div className="absolute inset-0 bg-grid-light" aria-hidden="true" />
-          <div className="relative">
-            <div className="w-14 h-14 bg-white rounded-full flex items-center justify-center mx-auto mb-4 shadow-soft">
-              <CheckCircle size={28} className="text-emerald-600" />
-            </div>
-            <h2 className="font-display text-2xl font-extrabold text-white tracking-tight">Payment Confirmed</h2>
-            <p className="text-white/65 text-xs mt-1">{COMPANY.legalName}</p>
-          </div>
-        </div>
+  const rows = [
+    ['M-Pesa reference', transaction.receipt],
+    ['Date', date],
+    ['Item', item.name],
+    ['Size', size],
+  ];
 
-        <div className="p-8 space-y-6">
-          <div className="text-center border-b border-line pb-6">
-            <p className="text-ink-subtle text-xs font-semibold uppercase tracking-widest mb-1">Total paid</p>
-            <p className="font-display text-4xl font-extrabold text-ink">
-              KES {parseFloat(item.price).toLocaleString()}
-            </p>
-          </div>
-          <dl className="space-y-3 text-sm">
-            <div className="flex justify-between">
-              <dt className="text-ink-subtle">M-Pesa Ref</dt>
-              <dd className="font-semibold text-ink">{transaction.receipt}</dd>
+  return (
+    <section className="wrap mx-auto min-h-[90svh] max-w-[760px] pb-24 pt-[clamp(130px,14vw,190px)]">
+      <h1 className="t-1">Payment received</h1>
+      <p className="copy mt-4">Send us this receipt on WhatsApp with your location, and we will arrange delivery.</p>
+      <div className="cut-tr-in mt-9 bg-panel p-7 sm:p-10">
+        <p className="t-1">{kes(item.price)}</p>
+        <dl className="rows mt-7 [&>*]:!border-hair">
+          {rows.map(([k, v]) => (
+            <div key={k} className="flex justify-between gap-6 py-4">
+              <dt className="flex-none text-muted">{k}</dt>
+              <dd className="break-words text-right font-semibold">{v}</dd>
             </div>
-            <div className="flex justify-between">
-              <dt className="text-ink-subtle">Date</dt>
-              <dd className="font-semibold text-ink text-right">{date}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-ink-subtle">Item</dt>
-              <dd className="font-semibold text-ink">{item.name}</dd>
-            </div>
-            <div className="flex justify-between items-center">
-              <dt className="text-ink-subtle">Size</dt>
-              <dd className="font-semibold text-brand-rose bg-brand-rose-light px-3 py-0.5 rounded-full text-xs">
-                {size}
-              </dd>
-            </div>
-          </dl>
-          <div className="space-y-2.5 pt-2">
-            <button type="button" onClick={handleWhatsApp} className="btn-primary w-full">
-              Confirm delivery via WhatsApp <ArrowRight size={15} />
-            </button>
-            <button type="button" onClick={onBack} className="btn-outline w-full">
-              Return to store
-            </button>
-          </div>
-        </div>
+          ))}
+        </dl>
       </div>
-    </div>
+      <div className="mt-8 flex flex-wrap gap-4">
+        <Pill icon={MessageCircle} onClick={handleWhatsApp}>Arrange delivery on WhatsApp</Pill>
+        <button type="button" onClick={onBack} className="link min-h-[52px] px-2 font-semibold">Back to the store</button>
+      </div>
+    </section>
   );
 };
 
-export default function Shop({ onBack }) {
+export default function Shop() {
   const { company: COMPANY } = useCompany();
-  const [view, setView] = useState('shop');
-  const [successData, setSuccessData] = useState(null);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
-
-  const [buyingItem, setBuyingItem] = useState(null);
-  const [buyingSize, setBuyingSize] = useState('');
-  const [isPaymentOpen, setIsPaymentOpen] = useState(false);
+  const [pickedId, setPickedId] = useState(null);
+  const [buying, setBuying] = useState(null);
+  const [paying, setPaying] = useState(false);
+  const [receipt, setReceipt] = useState(null);
+  const top = useRef(null);
 
   useEffect(() => {
-    const loadInventory = async () => {
-      try {
-        const res = await fetchProducts();
-        setProducts(res.data || []);
-      } catch (error) {
-        console.error('Error fetching products:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadInventory();
+    fetchProducts()
+      .then((res) => setProducts((res.data || []).map(read)))
+      .catch((err) => console.error('Error fetching products:', err))
+      .finally(() => setLoading(false));
   }, []);
 
-  const handleBuyRequest = (item, size) => {
-    setBuyingItem(item);
-    setBuyingSize(size);
-    setIsPaymentOpen(true);
+  const item = useMemo(
+    () => products.find((p) => p.id === pickedId) || products.find((p) => /hoodie/i.test(p.name) && /beige|sand/i.test(p.colour)) || products[0],
+    [products, pickedId]
+  );
+  const colours = products.filter((p) => p.title === item?.title);
+
+  const show = (p) => {
+    setPickedId(p.id);
+    top.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
   return (
@@ -220,116 +197,54 @@ export default function Shop({ onBack }) {
         }}
       />
 
-      {view === 'receipt' && successData ? (
-        <ReceiptView
-          transaction={successData.details}
-          item={successData.item}
-          size={successData.size}
-          onBack={() => {
-            setView('shop');
-            setBuyingItem(null);
-          }}
-        />
+      {receipt ? (
+        <ReceiptView transaction={receipt.details} item={receipt.item} size={receipt.size} onBack={() => setReceipt(null)} />
       ) : (
-        <div className="bg-white min-h-screen flex flex-col font-sans text-ink-muted">
-          {/* Store Navbar */}
-          <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-xl border-b border-line">
-            <div className="container-site h-20 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                {onBack && (
-                  <button
-                    type="button"
-                    onClick={onBack}
-                    aria-label="Back to main site"
-                    className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-ink hover:bg-brand-light transition-colors"
-                  >
-                    <ArrowLeft size={18} />
-                    <span className="hidden sm:inline">Back</span>
-                  </button>
-                )}
-                <div className="h-6 w-px bg-line hidden sm:block" />
-                <div className="flex items-center gap-2.5">
-                  <img src="/NCS_Secondary_Logo.png" alt={COMPANY.legalName} className="h-11 w-auto" />
-                  <span className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-subtle hidden md:inline">
-                    Store
-                  </span>
-                </div>
-              </div>
+        <>
+          <PageHero title="Wear the craft" view="windows" narrow />
+          <div ref={top} className="scroll-mt-6 pt-[clamp(56px,7vw,110px)]">
+            {loading && <div className="py-24"><Loader /></div>}
+            {!loading && !item && (
+              <p className="t-2 wrap" role="status">The store is empty right now. Ask us on WhatsApp what is coming.</p>
+            )}
+            {item && (
+              <Featured key={item.title} item={item} colours={colours} onPick={(c) => setPickedId(c.id)} onBuy={(p, size) => { setBuying({ item: p, size }); setPaying(true); }} />
+            )}
+          </div>
 
-              <span className="inline-flex items-center gap-2 rounded-full bg-brand-navy text-white px-4 py-1.5 text-xs font-semibold uppercase tracking-wider">
-                Pre-order open
-              </span>
-            </div>
-          </header>
+          {products.length > 1 && (
+            <section className="sec wrap">
+              <Lines lines={['More to wear']} />
+              <ul className="mt-10 grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 lg:grid-cols-4">
+                {products.filter((p) => p.id !== item.id).map((p) => (
+                  <li key={p.id}>
+                    <button type="button" onClick={() => show(p)} className="group block w-full text-left">
+                      <Shape src={resolveMediaUrl(p.image)} shape="arch !bg-[#dcdcdc]" className="aspect-[4/5]" imgClass="object-cover" />
+                      <span className="t-4 mt-4 block">{p.title}</span>
+                      <span className="mt-1 block text-muted">{p.colour && `${p.colour}, `}{kes(p.price)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
-          {/* Store Hero */}
-          <section className="relative bg-brand-navy text-white overflow-hidden">
-            <div className="absolute inset-0 bg-grid-light mask-fade-b" aria-hidden="true" />
-            <div
-              className="absolute -top-40 right-[-10%] w-[520px] h-[520px] rounded-full bg-brand-rose/25 blur-[120px]"
-              aria-hidden="true"
-            />
-            <div className="relative container-site py-20 md:py-24 text-center max-w-3xl">
-              <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-white/70 mb-4">
-                <span className="w-6 h-px bg-brand-rose" />
-                Official Merchandise
-              </span>
-              <h1 className="font-display text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tightest text-white leading-tight">
-                Wear the <span className="text-brand-rose">craft</span>.
-              </h1>
-              <p className="mt-4 text-lg text-white/70 max-w-xl mx-auto">
-                Official apparel by {COMPANY.legalName}. Designed in Kenya and fulfilled with direct M-Pesa STK Push checkout.
-              </p>
-            </div>
-          </section>
-
-          {/* Product Grid */}
-          <section className="section flex-grow bg-brand-light/50">
-            <div className="container-site">
-              {loading ? (
-                <div className="flex flex-col items-center justify-center py-20">
-                  <Loader2 size={36} className="animate-spin text-brand-rose mb-4" />
-                  <p className="font-semibold text-ink-subtle uppercase tracking-widest text-xs">Loading inventory...</p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                  {products.map((item, index) => (
-                    <ProductCard key={item.id} item={item} index={index} onBuy={handleBuyRequest} />
-                  ))}
-                </div>
-              )}
-            </div>
-          </section>
-
-          {/* Minimal Store Footer */}
-          <footer className="border-t border-line bg-white py-6">
-            <div className="container-site flex flex-col sm:flex-row justify-between items-center gap-2 text-xs text-ink-subtle">
-              <p>&copy; {new Date().getFullYear()} {COMPANY.legalName}. All rights reserved.</p>
-              <p>{COMPANY.email} · {COMPANY.phone}</p>
-            </div>
-          </footer>
-
-          {/* M-Pesa Modal */}
-          {buyingItem && (
+          {buying && (
             <MpesaModal
-              isOpen={isPaymentOpen}
-              onClose={() => setIsPaymentOpen(false)}
-              total={buyingItem.price}
-              item={buyingItem}
-              size={buyingSize}
+              isOpen={paying}
+              onClose={() => setPaying(false)}
+              total={buying.item.price}
+              item={buying.item}
+              size={buying.size}
               onPaymentSuccess={(details) => {
-                setSuccessData({
-                  details,
-                  item: buyingItem,
-                  size: buyingSize,
-                });
-                setIsPaymentOpen(false);
-                setView('receipt');
-                toast.success('Payment Successful!');
+                setReceipt({ details, ...buying });
+                setPaying(false);
+                window.scrollTo({ top: 0, behavior: 'instant' });
+                toast.success('Payment received');
               }}
             />
           )}
-        </div>
+        </>
       )}
     </>
   );

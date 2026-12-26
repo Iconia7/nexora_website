@@ -21,7 +21,20 @@
   <link rel="alternate" type="text/plain" title="LLMs.txt — AI Discovery Index" href="https://nexoracreatives.co.ke/llms.txt" />
 
   <!-- Theme & Optimized Icons -->
-  <meta name="theme-color" content="#020230" />
+  <meta name="theme-color" content="#efece5" />
+  <script>
+    // Set the theme before first paint so the page never flashes.
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('nexora_theme'); } catch (e) { /* storage blocked */ }
+      if (t !== 'dark' && t !== 'light') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.dataset.theme = t;
+      document.querySelector('meta[name="theme-color"]').content = t === 'dark' ? '#0b121c' : '#efece5';
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Gotu&display=swap" />
   <meta name="msapplication-TileColor" content="#A7002A" />
   <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
   <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />

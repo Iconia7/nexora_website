@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
-import { X, Smartphone, Loader2, ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { initiateStkPush, checkPaymentStatus } from './api';
-import { useCompany } from './context/CompanyContext';
+import Loader from './components/Loader';
+import { Pill } from './components/site/Buttons';
+import Dialog from './components/site/Dialog';
 
 export default function MpesaModal({ isOpen, onClose, total, onPaymentSuccess, item, size }) {
-  const { company: COMPANY } = useCompany();
   const [phone, setPhone] = useState('');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState('input');
 
@@ -26,6 +28,8 @@ export default function MpesaModal({ isOpen, onClose, total, onPaymentSuccess, i
         item_name: `${item.name}${size ? ` (${size})` : ''}`,
         item_category: item.category || 'Merchandise',
         size,
+        customer_name: name,
+        customer_email: email,
       });
 
       const data = res.data;
@@ -40,7 +44,7 @@ export default function MpesaModal({ isOpen, onClose, total, onPaymentSuccess, i
       }
     } catch (err) {
       console.error(err);
-      toast.error('System Error. Please try again.');
+      toast.error(err.response?.data?.error || 'M-Pesa did not respond. Try again.');
       setLoading(false);
     }
   };
@@ -81,81 +85,38 @@ export default function MpesaModal({ isOpen, onClose, total, onPaymentSuccess, i
     }, 3000);
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 bg-brand-navy/80 backdrop-blur-sm z-[60] flex items-center justify-center p-4 text-ink">
-      <div className="card w-full max-w-sm overflow-hidden shadow-lift relative">
-        <div className="bg-brand-navy p-7 text-white text-center relative overflow-hidden">
-          <div className="absolute inset-0 bg-grid-light" aria-hidden="true" />
-          <button
-            type="button"
-            aria-label="Close payment modal"
-            onClick={onClose}
-            className="absolute top-4 right-4 bg-white/10 p-2 rounded-lg hover:bg-white/20 transition z-20"
+    <Dialog open={isOpen} onClose={onClose} label="Pay with M-Pesa">
+      <div className="p-6 pt-8 sm:p-10">
+        {step === 'input' ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handlePay();
+            }}
           >
-            <X size={16} />
-          </button>
-
-          <div className="relative z-10">
-            <div className="w-14 h-14 bg-white rounded-full flex items-center justify-center mx-auto mb-3 shadow-soft">
-              <Smartphone size={26} className="text-[#24B02E]" />
-            </div>
-            <h2 className="font-display text-xl font-bold text-white">M-Pesa Checkout</h2>
-            <p className="text-white/60 text-xs mt-1">{COMPANY.legalName}</p>
+            <h2 className="t-2 pr-14">Pay with M-Pesa</h2>
+            <p className="mt-3 text-muted">{item.name}, size {size}</p>
+            <p className="t-1 mt-5">KES {Number(total).toLocaleString()}</p>
+            <label htmlFor="mpesa-name" className="label mt-7">Your name</label>
+            <input id="mpesa-name" name="name" autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} className="input" />
+            <label htmlFor="mpesa-email" className="label mt-5">Email for your receipt</label>
+            <input id="mpesa-email" name="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="input" />
+            <label htmlFor="mpesa-phone" className="label mt-5">M-Pesa phone number</label>
+            <input id="mpesa-phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="0712345678" value={phone} onChange={(e) => setPhone(e.target.value)} className="input" />
+            <p className="mt-3 text-[0.95rem] text-muted">Safaricom sends a prompt to this phone. You approve it with your M-Pesa PIN.</p>
+            <Pill type="submit" busy={loading} disabled={loading} className="mt-7">{loading ? 'Sending' : 'Send the prompt'}</Pill>
+          </form>
+        ) : (
+          <div role="status">
+            <h2 className="t-2 pr-14">Check your phone</h2>
+            <p className="copy mt-4">
+              We sent an M-Pesa prompt to <strong className="text-ink">{phone}</strong>. Enter your PIN to finish the order.
+            </p>
+            <div className="mt-8"><Loader label="Waiting for M-Pesa" /></div>
           </div>
-        </div>
-
-        <div className="p-7">
-          {step === 'input' ? (
-            <div className="space-y-5">
-              <div className="text-center">
-                <p className="text-ink-subtle text-xs font-semibold uppercase tracking-widest mb-1">Total to pay</p>
-                <p className="font-display text-3xl font-extrabold text-ink">KES {Number(total).toLocaleString()}</p>
-              </div>
-
-              <div>
-                <label htmlFor="mpesa-phone" className="label">M-Pesa phone number</label>
-                <input
-                  id="mpesa-phone"
-                  type="tel"
-                  placeholder="07XX XXX XXX"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="input font-semibold text-base"
-                />
-              </div>
-
-              <button
-                type="button"
-                onClick={handlePay}
-                disabled={loading}
-                className="btn-primary w-full py-3.5"
-              >
-                {loading ? <Loader2 size={18} className="animate-spin" /> : 'Send STK Push Prompt'}
-              </button>
-
-              <p className="flex justify-center items-center gap-1.5 text-[11px] text-ink-subtle font-medium">
-                <ShieldCheck size={13} className="text-brand-rose" /> Encrypted by Safaricom Daraja
-              </p>
-            </div>
-          ) : (
-            <div className="text-center py-4">
-              <div className="inline-flex p-4 rounded-full bg-emerald-50 border border-emerald-100 text-emerald-600 mb-5">
-                <Smartphone size={32} />
-              </div>
-              <h3 className="font-display text-xl font-bold text-ink mb-2">Check your phone</h3>
-              <p className="text-ink-muted leading-relaxed text-sm">
-                We sent an M-Pesa prompt to <strong className="text-ink">{phone}</strong>.<br />
-                Enter your PIN to complete the order.
-              </p>
-              <div className="mt-6 flex justify-center">
-                <Loader2 size={22} className="animate-spin text-brand-rose" />
-              </div>
-            </div>
-          )}
-        </div>
+        )}
       </div>
-    </div>
+    </Dialog>
   );
 }

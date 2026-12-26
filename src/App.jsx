@@ -1,18 +1,17 @@
-import React from 'react';
-import { BrowserRouter as Router, Routes, Route, useLocation, useNavigate } from 'react-router-dom'; // Added useNavigate
-import { useEffect } from 'react';
-import { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
+import { BrowserRouter as Router, Route, Routes, useLocation } from 'react-router-dom';
+import { MotionConfig, motion as Motion, useReducedMotion } from 'framer-motion';
+import { Toaster } from 'react-hot-toast';
+import AnalyticsTracker from './components/AnalyticsTracker';
+import Footer from './components/Footer';
 import Loader from './components/Loader';
 import Navbar from './components/Navbar';
-import Footer from './components/Footer';
 import PrivacyNotice from './components/PrivacyNotice';
 import WhatsAppButton from './components/WhatsAppButton';
-import AnalyticsTracker from './components/AnalyticsTracker';
+import Logo from './components/site/Logo';
 import { CompanyProvider } from './context/CompanyContext';
-import { Toaster } from 'react-hot-toast';
+import { ThemeProvider, useTheme } from './context/ThemeContext';
 
-
-// --- LAZY IMPORTS ---
 const Home = lazy(() => import('./pages/Home'));
 const About = lazy(() => import('./pages/About'));
 const Services = lazy(() => import('./pages/Services'));
@@ -22,6 +21,7 @@ const ProjectDetails = lazy(() => import('./pages/ProjectDetails'));
 const Blogs = lazy(() => import('./pages/Blogs'));
 const BlogDetails = lazy(() => import('./pages/BlogDetails'));
 const Pricing = lazy(() => import('./pages/Pricing'));
+const Start = lazy(() => import('./pages/Start'));
 const Team = lazy(() => import('./pages/Team'));
 const TeamDetails = lazy(() => import('./pages/TeamDetails'));
 const Careers = lazy(() => import('./pages/Careers'));
@@ -30,114 +30,97 @@ const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
 const Terms = lazy(() => import('./pages/Terms'));
 const ComingSoon = lazy(() => import('./pages/ComingSoon'));
 const NotFound = lazy(() => import('./pages/NotFound'));
+const Shop = lazy(() => import('./Shop'));
 
+const COVER_MS = 520;
 
-// --- NEW SHOP IMPORT ---
-// Ensure your Shop.jsx file is in the 'src' folder, or move it to 'pages' and update this path to './pages/Shop'
-const Shop = lazy(() => import('./Shop')); 
-
-// Scroll to top on route change
-const ScrollToTop = () => {
-  const { pathname } = useLocation();
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [pathname]);
-  return null;
-}
-
-// Wrapper to help the Shop use React Router's navigation
-const ShopWrapper = () => {
-  const navigate = useNavigate();
-  return <Shop onBack={() => navigate('/')} />;
-};
-
-function App() {
-  return (
-    <CompanyProvider>
-      <Router>
-        <div className="flex flex-col min-h-screen">
-          <ConditionalLayout>
-            <Suspense fallback={<div className="h-screen flex items-center justify-center"><Loader /></div>}>
-              <Routes>
-                {/* --- LIVE ROUTES --- */}
-                
-                {/* 1. Root is now the Real Home Page */}
-                <Route path="/" element={<Home />} />
-                
-                {/* 2. Main Pages */}
-                <Route path="/about" element={<About />} />
-                <Route path="/services" element={<Services />} />
-                <Route path="/services/:id" element={<ServiceDetails />} />
-                <Route path="/projects" element={<Projects />} />
-                <Route path="/projects/:id" element={<ProjectDetails />} />
-                <Route path="/blogs" element={<Blogs />} />
-                <Route path="/blogs/:id" element={<BlogDetails />} />
-                <Route path="/pricing" element={<Pricing />} />
-                <Route path="/careers" element={<Careers />} />
-                <Route path="/contact" element={<Contact />} />
-                <Route path="/team" element={<Team />} />
-                <Route path="/team/:id" element={<TeamDetails />} />
-
-
-                {/* --- 3. THE SHOP ROUTE --- */}
-                <Route path="/shop" element={<ShopWrapper />} />
-
-                {/* 4. Legal */}
-                <Route path="/privacy" element={<PrivacyPolicy />} />
-                <Route path="/terms" element={<Terms />} />
-                
-                {/* 5. Utilities */}
-                <Route path="/coming-soon" element={<ComingSoon />} />
-                <Route path="*" element={<NotFound />} />
-              </Routes>
-            </Suspense>
-          </ConditionalLayout>
-        </div>
-      </Router>
-    </CompanyProvider>
-  );
-}
-
-// Wrapper to hide Navbar/Footer only on specific utility pages
-const ConditionalLayout = ({ children }) => {
+/**
+ * Page changes pass behind a curved wall: it rises over the old page, the new
+ * page is swapped in, and it carries on up. Same-page changes skip it.
+ */
+const Stage = () => {
   const location = useLocation();
-  
-  // HIDE Navbar/Footer on 'Coming Soon' AND 'Shop' (since Shop has its own header)
-  const hideLayout = location.pathname === '/coming-soon' || location.pathname === '/shop'; 
+  const still = useReducedMotion();
+  const { dark } = useTheme();
+  const [shown, setShown] = useState(location);
+  const covering = !still && location.pathname !== shown.pathname;
+
+  useEffect(() => {
+    if (location === shown) return undefined;
+    const moved = location.pathname !== shown.pathname;
+    const timer = setTimeout(() => {
+      if (moved) window.scrollTo({ top: 0, behavior: 'instant' });
+      setShown(location);
+    }, moved && !still ? COVER_MS : 0);
+    return () => clearTimeout(timer);
+  }, [location, shown, still]);
+
+  const bare = shown.pathname === '/coming-soon';
 
   return (
     <>
-    <AnalyticsTracker />
-      <ScrollToTop />
-      {!hideLayout && <Navbar />}
+      <AnalyticsTracker />
+      <Navbar />
       <main className="flex-grow">
-        {children}
+        <Suspense fallback={<div className="min-h-screen pt-40"><Loader /></div>}>
+          <Routes location={shown}>
+            <Route path="/" element={<Home />} />
+            <Route path="/about" element={<About />} />
+            <Route path="/services" element={<Services />} />
+            <Route path="/services/:id" element={<ServiceDetails />} />
+            <Route path="/projects" element={<Projects />} />
+            <Route path="/projects/:id" element={<ProjectDetails />} />
+            <Route path="/blogs" element={<Blogs />} />
+            <Route path="/blogs/:id" element={<BlogDetails />} />
+            <Route path="/pricing" element={<Pricing />} />
+            <Route path="/start" element={<Start />} />
+            <Route path="/careers" element={<Careers />} />
+            <Route path="/contact" element={<Contact />} />
+            <Route path="/team" element={<Team />} />
+            <Route path="/team/:id" element={<TeamDetails />} />
+            <Route path="/shop" element={<Shop />} />
+            <Route path="/privacy" element={<PrivacyPolicy />} />
+            <Route path="/terms" element={<Terms />} />
+            <Route path="/coming-soon" element={<ComingSoon />} />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </Suspense>
       </main>
-      {!hideLayout && <Footer />}
+      {!bare && <Footer pathname={shown.pathname} />}
+      {!bare && <PrivacyNotice />}
+      {!bare && shown.pathname !== '/start' && <WhatsAppButton />}
 
-      {/* --- ADD THEM HERE --- */}
-      {!hideLayout && <PrivacyNotice />}
-      {!hideLayout && <WhatsAppButton />}
-      <Toaster 
-          position="top-center"
-          toastOptions={{
-            style: {
-              background: '#020230',
-              color: '#fff',
-              borderRadius: '10px',
-              fontSize: '14px',
-              zIndex: 9999,
-            },
-            success: {
-              iconTheme: {
-                primary: '#A7002A', // Brand Rose color
-                secondary: 'white',
-              },
-            },
-          }}
-        />
+      <Motion.div
+        aria-hidden="true"
+        initial={false}
+        animate={covering ? { y: ['115%', '0%'] } : { y: '-115%' }}
+        transition={{ duration: covering ? COVER_MS / 1000 : 0.75, ease: [0.65, 0, 0.2, 1] }}
+        className="pointer-events-none fixed inset-0 z-[70] grid place-items-center rounded-bl-[24vw] rounded-tr-[24vw] bg-inv"
+      >
+        <Logo on={dark ? 'light' : 'dark'} className="h-20" />
+      </Motion.div>
     </>
   );
 };
+
+const App = () => (
+  <ThemeProvider>
+    <CompanyProvider>
+      <MotionConfig reducedMotion="user">
+        <Router>
+          <div className="flex min-h-screen flex-col">
+            <Stage />
+          </div>
+        </Router>
+        <Toaster
+          position="top-center"
+          toastOptions={{
+            style: { background: 'var(--inv)', color: 'var(--inv-ink)', borderRadius: '99px', padding: '12px 20px', zIndex: 9999 },
+          }}
+        />
+      </MotionConfig>
+    </CompanyProvider>
+  </ThemeProvider>
+);
 
 export default App;
