@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence, motion as Motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 import { AppWindow, ArrowLeft, ArrowRight, ArrowUpRight, ChartColumn, Mail, MessageCircle, Phone, Smartphone, Tag } from 'lucide-react';
 import { useCompany } from '../../context/CompanyContext';
+import useLivePicture from '../../hooks/useLivePicture';
 import usePrices from '../../hooks/usePrices';
 import face from '../../assets/site/newton-face.webp';
 import Scene from '../Scene';
@@ -16,6 +17,7 @@ const WorkCard = ({ work }) => {
   const [held, setHeld] = useState(false);
   const still = useReducedMotion();
   const item = work[i];
+  const picture = useLivePicture(item.live, item.image);
   const go = (d) => setAt(([n]) => [(n + d + work.length) % work.length, d]);
 
   // Moves on by itself until someone takes an interest.
@@ -35,7 +37,7 @@ const WorkCard = ({ work }) => {
         <AnimatePresence initial={false} custom={dir}>
           <Motion.img
             key={item.key}
-            src={item.image}
+            src={picture}
             alt=""
             custom={dir}
             variants={{ in: (d) => ({ x: `${d * 100}%` }), on: { x: 0 }, out: (d) => ({ x: `${d * -45}%` }) }}

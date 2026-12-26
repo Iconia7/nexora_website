@@ -62,7 +62,7 @@ const ProjectDetails = () => {
 
   const known = WORK.find((w) => w.match.test(project.title));
   const name = shortTitle(project.title);
-  const image = known?.image || resolveMediaUrl(project.image);
+  const image = resolveMediaUrl(project.image);
   const links = LINKS.filter(([key]) => project[key]);
   const facts = [['Client', project.client], ['Finished', project.date], ['Where', project.location], ['What we did', project.categories?.join(', ')]].filter(([, v]) => v);
 
@@ -91,8 +91,8 @@ const ProjectDetails = () => {
         </section>
       )}
 
-      {image && (
-        <Shape src={image} alt={`${name} in use`} shape="cut-tr" from="left" position={known?.wide || known?.focus} className="mr-[var(--gut)] mt-[clamp(56px,7vw,100px)] aspect-[4/3] md:aspect-[2/1]" />
+      {(image || known) && (
+        <Shape src={image} backup={known?.image} alt={`${name} in use`} shape="cut-tr" from="left" position={known?.wide || known?.focus} className="mr-[var(--gut)] mt-[clamp(56px,7vw,100px)] aspect-[4/3] md:aspect-[2/1]" />
       )}
 
       <div className="wrap py-[clamp(48px,6vw,90px)]">
@@ -158,7 +158,7 @@ const ProjectDetails = () => {
           <div className="mt-10 grid gap-8 md:grid-cols-2">
             {others.map((p, i) => (
               <Link key={p.id} to={`/projects/${p.id}`}>
-                <Shape src={WORK.find((w) => w.match.test(p.title))?.image || resolveMediaUrl(p.image)} shape={i ? 'cut-bl-in' : 'cut-tr-in'} className="aspect-[16/9]" />
+                <Shape src={resolveMediaUrl(p.image)} backup={WORK.find((w) => w.match.test(p.title))?.image} shape={i ? 'cut-bl-in' : 'cut-tr-in'} className="aspect-[16/9]" />
                 <h3 className="t-3 mt-4">{shortTitle(p.title)}</h3>
               </Link>
             ))}

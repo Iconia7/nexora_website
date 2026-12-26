@@ -4,6 +4,7 @@ import mbizna from '../assets/site/mbizna.webp';
 import dita from '../assets/site/dita.webp';
 import kadi from '../assets/site/kadi.webp';
 import keja from '../assets/site/keja.webp';
+import { resolveMediaUrl } from '../api';
 import { PHOTOS } from './photos';
 
 export const WORK = [
@@ -41,7 +42,7 @@ export const WORK = [
     match: /\bkadi\b/i,
     name: 'Kadi KE',
     image: kadi,
-    focus: '50% 50%',
+    focus: '92% 50%',
     line: 'The card game every Kenyan knows',
     short: 'The card game every Kenyan knows, with Go Fish alongside. Play online, over LAN, or offline against bots.',
     lead: 'The card game every Kenyan knows, on your phone.',
@@ -58,9 +59,12 @@ export const WORK = [
   },
 ];
 
-/** Adds the live project id to each featured product, when the API has it. */
-export const withProjectIds = (projects) =>
-  WORK.map((w) => ({ ...w, id: projects.find((p) => w.match.test(p.title))?.id }));
+/** Adds the live project id and admin picture to each featured product, when the API has them. */
+export const withProjects = (projects) =>
+  WORK.map((w) => {
+    const p = projects.find((x) => w.match.test(x.title));
+    return { ...w, id: p?.id, live: resolveMediaUrl(p?.image) };
+  });
 
 /** "DITA App - The Ultimate Student Companion" reads better as "DITA App". */
 export const shortTitle = (title = '') => WORK.find((w) => w.match.test(title))?.name || title.split(/\s[-–—]\s|:\s/)[0];

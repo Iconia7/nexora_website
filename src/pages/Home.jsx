@@ -10,7 +10,7 @@ import HomeHero from '../components/site/HomeHero';
 import { Lines, Tilt } from '../components/site/Motion';
 import Shape from '../components/site/Reveal';
 import Steps from '../components/site/Steps';
-import { SERVICES, servicePath, withProjectIds } from '../config/site';
+import { SERVICES, servicePath, withProjects } from '../config/site';
 import { useCompany } from '../context/CompanyContext';
 import usePrices, { kes } from '../hooks/usePrices';
 
@@ -50,7 +50,7 @@ const Products = ({ work }) => {
             <li key={w.key} className={`flex-none snap-start ${c.box} ${c.drop}`}>
               <Link to={w.id ? `/projects/${w.id}` : '/projects'} className="block">
                 <Tilt shape={c.shape}>
-                  <Shape src={w.image} alt={`${w.name} on a phone`} shape={c.shape} className={c.ratio} position={w.wide || w.focus} from={i % 2 ? 'left' : 'up'} />
+                  <Shape src={w.live} backup={w.image} alt={w.name} shape={c.shape} className={c.ratio} position={w.wide || w.focus} from={i % 2 ? 'left' : 'up'} />
                 </Tilt>
                 <h3 className="t-3 mt-5">{w.name}</h3>
                 <p className="mt-1 text-muted">{w.line}</p>
@@ -127,7 +127,7 @@ const Home = () => {
     load(fetchTestimonials(), setTestimonials);
   }, []);
 
-  const work = useMemo(() => withProjectIds(projects), [projects]);
+  const work = useMemo(() => withProjects(projects), [projects]);
   const quote = testimonials[0];
 
   return (

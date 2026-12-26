@@ -8,7 +8,7 @@ import { Pill } from '../components/site/Buttons';
 import { Lines } from '../components/site/Motion';
 import PageHero from '../components/site/PageHero';
 import Shape from '../components/site/Reveal';
-import { GITHUB_URL, WORK, shortTitle, withProjectIds } from '../config/site';
+import { GITHUB_URL, WORK, shortTitle, withProjects } from '../config/site';
 import { useCompany } from '../context/CompanyContext';
 
 /** Titles as a plain list; the picture appears beside the pointer. */
@@ -67,7 +67,7 @@ const Projects = () => {
     fetchProjects().then((r) => setProjects(r.data || [])).catch((err) => console.error('Error fetching projects:', err));
   }, []);
 
-  const [mbizna, dita, kadi, keja] = useMemo(() => withProjectIds(projects), [projects]);
+  const [mbizna, dita, kadi, keja] = useMemo(() => withProjects(projects), [projects]);
   const others = projects.filter((p) => !WORK.some((w) => w.match.test(p.title)));
   const go = (w) => w.id && <Pill to={`/projects/${w.id}`} className="mt-6">Read the story<span className="sr-only"> of {w.name}</span></Pill>;
 
@@ -92,7 +92,7 @@ const Projects = () => {
 
       <div className="space-y-[clamp(80px,10vw,150px)] py-[clamp(72px,9vw,130px)]">
         <section>
-          <Shape src={mbizna.image} alt="M-Bizna point of sale on two phones" shape="cut-tr" from="left" position={mbizna.wide} className="mr-[var(--gut)] aspect-[4/3] md:aspect-[2/1]" />
+          <Shape src={mbizna.live} backup={mbizna.image} alt="M-Bizna point of sale" shape="cut-tr" from="left" position={mbizna.wide} className="mr-[var(--gut)] aspect-[4/3] md:aspect-[2/1]" />
           <div className="wrap mt-8 grid gap-6 md:grid-cols-[1.2fr_1fr]">
             <Lines lines={[mbizna.name]} className="t-hero" />
             <div className="md:pt-4"><p className="copy">{mbizna.short}</p>{go(mbizna)}</div>
@@ -104,11 +104,11 @@ const Projects = () => {
             <Lines lines={[dita.name]} className="t-hero" />
             <p className="copy mt-4 !max-w-[36ch]">{dita.short}</p>{go(dita)}
           </div>
-          <Shape src={dita.image} alt="DITA student app on a phone" shape="cut-bl" from="right" position={dita.focus} className="order-1 ml-[var(--gut)] aspect-square md:order-2 md:ml-0" />
+          <Shape src={dita.live} backup={dita.image} alt="DITA student app" shape="cut-bl" from="right" position={dita.focus} className="order-1 ml-[var(--gut)] aspect-square md:order-2 md:ml-0" />
         </section>
 
         <section className="grid items-center gap-8 md:grid-cols-[1.7fr_1fr] md:gap-[4.5vw]">
-          <Shape src={kadi.image} alt="Kadi KE card game" shape="cut-tr" from="left" className="mr-[var(--gut)] aspect-[2/1] md:mr-0" />
+          <Shape src={kadi.live} backup={kadi.image} alt="Kadi KE card game" shape="cut-tr" from="left" className="mr-[var(--gut)] aspect-[2/1] md:mr-0" />
           <div className="px-[var(--gut)] md:pl-0">
             <Lines lines={[kadi.name]} />
             <p className="copy mt-4">{kadi.short}</p>{go(kadi)}
@@ -116,7 +116,7 @@ const Projects = () => {
         </section>
 
         <section className="wrap">
-          <Shape src={keja.image} alt="Keja Hunter logo over a city of apartments" shape="cut-tl-in" position={keja.focus} className="aspect-[4/3] md:aspect-[2.1/1]" />
+          <Shape src={keja.live} backup={keja.image} alt="Keja Hunter house hunting app" shape="cut-tl-in" position={keja.focus} className="aspect-[4/3] md:aspect-[2.1/1]" />
           <div className="mt-8 grid gap-4 md:grid-cols-[1.2fr_1fr]">
             <Lines lines={[keja.name]} className="t-hero" />
             <div className="md:pt-4"><p className="copy">{keja.short}</p>{go(keja)}</div>
