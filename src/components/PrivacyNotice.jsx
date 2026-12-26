@@ -1,22 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import { X, ShieldCheck } from 'lucide-react';
+import { AnimatePresence, motion as Motion } from 'framer-motion';
 import { useCompany } from '../context/CompanyContext';
 
 const PrivacyNotice = () => {
-  const { company: COMPANY } = useCompany();
+  const { company } = useCompany();
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
-    const consent = localStorage.getItem('nexora_cookie_consent');
-    if (!consent) {
-      const timer = setTimeout(() => setIsVisible(true), 2000);
-      return () => clearTimeout(timer);
-    }
+    if (localStorage.getItem('nexora_cookie_consent')) return undefined;
+    const timer = setTimeout(() => setIsVisible(true), 6000);
+    return () => clearTimeout(timer);
   }, []);
 
-  const acceptCookies = () => {
+  const accept = () => {
     localStorage.setItem('nexora_cookie_consent', 'true');
     setIsVisible(false);
   };
@@ -24,48 +21,24 @@ const PrivacyNotice = () => {
   return (
     <AnimatePresence>
       {isVisible && (
-        <motion.div
-          initial={{ y: 40, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: 40, opacity: 0 }}
-          transition={{ duration: 0.3 }}
-          className="fixed bottom-4 left-4 right-4 md:left-6 md:right-auto md:max-w-md z-50"
+        <Motion.div
+          initial={{ y: '130%' }}
+          animate={{ y: 0 }}
+          exit={{ y: '130%' }}
+          transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+          role="region"
+          aria-label="Cookie notice"
+          className="fixed inset-x-3 bottom-3 z-50 rounded-[24px] bg-inv p-6 text-inv-ink sm:left-auto sm:right-5 sm:max-w-[400px]"
         >
-          <div className="rounded-2xl bg-brand-navy/95 backdrop-blur-xl text-white p-6 shadow-lift border border-white/10 relative">
-            <button
-              type="button"
-              aria-label="Dismiss cookie notice"
-              onClick={() => setIsVisible(false)}
-              className="absolute top-4 right-4 text-white/50 hover:text-white transition-colors"
-            >
-              <X size={16} />
-            </button>
-
-            <div className="flex items-center gap-2.5 mb-2">
-              <ShieldCheck size={18} className="text-brand-rose shrink-0" />
-              <h4 className="font-display font-bold text-base text-white">Your privacy matters</h4>
-            </div>
-            <p className="text-white/70 text-xs sm:text-sm mb-5 leading-relaxed">
-              {COMPANY.legalName} uses essential cookies and reCAPTCHA to secure forms and improve site performance.
-            </p>
-
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={acceptCookies}
-                className="btn-primary !py-2 !px-5 flex-1 text-xs"
-              >
-                Accept
-              </button>
-              <Link
-                to="/privacy"
-                className="btn-ghost-light !py-2 !px-4 text-xs text-center"
-              >
-                Privacy Policy
-              </Link>
-            </div>
+          <p className="text-[0.95rem]">
+            {company.legalName} uses essential cookies and reCAPTCHA to keep forms safe. Read the{' '}
+            <Link to="/privacy" className="underline underline-offset-4">privacy policy</Link>.
+          </p>
+          <div className="mt-4 flex gap-5 font-semibold">
+            <button type="button" onClick={accept} className="rounded-full bg-inv-ink px-6 py-2.5 text-inv">Accept</button>
+            <button type="button" onClick={() => setIsVisible(false)}>Not now</button>
           </div>
-        </motion.div>
+        </Motion.div>
       )}
     </AnimatePresence>
   );

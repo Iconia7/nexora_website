@@ -1,119 +1,57 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { useParams, Link } from 'react-router-dom';
-import { Facebook, Twitter, Linkedin, Instagram, Mail, Phone, Briefcase, Loader2, CheckCircle, AlertCircle, Send } from 'lucide-react';
-import { motion } from 'framer-motion';
-import ReCAPTCHA from 'react-google-recaptcha';
-import toast from 'react-hot-toast';
-import { fetchTeamMemberById, submitContactMessage, resolveMediaUrl } from '../api';
+import React, { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { ArrowUpRight } from 'lucide-react';
+import { fetchTeamMemberById, resolveMediaUrl } from '../api';
+import Loader from '../components/Loader';
 import SEO from '../components/SEO';
-import PageHeader from '../components/ui/PageHeader';
+import { Pill, Ring } from '../components/site/Buttons';
+import EnquiryForm from '../components/site/EnquiryForm';
+import { FounderPhoto } from '../components/site/Founder';
+import { Lines, LitText } from '../components/site/Motion';
+import PageHero from '../components/site/PageHero';
+import Shape from '../components/site/Reveal';
+import { GITHUB_URL } from '../config/site';
 import { useCompany } from '../context/CompanyContext';
-
-const SocialIconMap = {
-  facebook: Facebook,
-  twitter: Twitter,
-  linkedin: Linkedin,
-  instagram: Instagram,
-};
 
 const TeamDetails = () => {
   const { company: COMPANY } = useCompany();
   const { id } = useParams();
-  const [member, setMember] = useState(null);
-  const [loadedId, setLoadedId] = useState(null);
-  const loading = loadedId !== id;
-  const captchaRef = useRef(null);
-
-  const [formData, setFormData] = useState({ name: '', email: '', message: '' });
-  const [status, setStatus] = useState('idle');
+  const [{ loaded, member }, setState] = useState({});
 
   useEffect(() => {
     let active = true;
     fetchTeamMemberById(id)
-      .then((res) => {
-        if (!active) return;
-        setMember(res.data);
-        setLoadedId(id);
-      })
+      .then((res) => active && setState({ loaded: id, member: res.data }))
       .catch((err) => {
-        if (!active) return;
         console.error('Error fetching team member:', err);
-        setLoadedId(id);
+        if (active) setState({ loaded: id });
       });
     return () => {
       active = false;
     };
   }, [id]);
 
-  const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
-    if (!formData.name || !formData.email || !formData.message) {
-      toast.error('Please fill in all required fields.');
-      return;
-    }
-
-    const token = captchaRef.current?.getValue();
-    if (!token) {
-      toast.error('Please verify that you are not a robot.');
-      return;
-    }
-
-    setStatus('loading');
-
-    try {
-      await submitContactMessage({
-        name: formData.name,
-        email: formData.email,
-        service: `Direct Message for ${member.name}`,
-        message: formData.message,
-        source: 'Team Profile Page',
-      });
-
-      setStatus('success');
-      toast.success("Message sent successfully! We'll be in touch.");
-      setFormData({ name: '', email: '', message: '' });
-      captchaRef.current?.reset();
-      setTimeout(() => setStatus('idle'), 5000);
-    } catch (error) {
-      console.error('Error:', error);
-      setStatus('error');
-      toast.error('Something went wrong. Please try again.');
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="min-h-[60vh] pt-36 pb-20 flex items-center justify-center">
-        <Loader2 size={40} className="animate-spin text-brand-rose" />
-      </div>
-    );
-  }
-
+  if (loaded !== id) return <div className="min-h-screen pt-40"><Loader /></div>;
   if (!member) {
     return (
-      <div className="min-h-[60vh] pt-36 pb-20 container-site text-center">
-        <h1 className="heading-lg">Team member not found</h1>
-        <p className="mt-3 text-ink-muted">This profile could not be found.</p>
-        <Link to="/team" className="btn-primary mt-8">
-          Back to Team
-        </Link>
-      </div>
+      <PageHero title="We could not find that person" text="They may have moved on, or the address has a typing mistake." view="garden" tall>
+        <Pill to="/team">See the team</Pill>
+      </PageHero>
     );
   }
 
-  const socialEntries = member.socials
-    ? Object.entries(member.socials)
-    : ['facebook', 'twitter', 'linkedin', 'instagram']
-      .filter((k) => member[k])
-      .map((k) => [k, member[k]]);
+  const founder = /founder/i.test(member.role || '');
+  const first = member.name.split(' ')[0];
+  const socialEntries = [
+    ['LinkedIn', member.linkedin || (founder && COMPANY.socials.linkedin)],
+    ['GitHub', founder && GITHUB_URL],
+    ['X', member.twitter],
+    ['Instagram', member.instagram],
+    ['Facebook', member.facebook],
+  ].filter(([, url]) => url);
 
   return (
-    <div className="overflow-hidden">
+    <>
       <SEO
         title={`${member.name} — ${member.role} | ${COMPANY.legalName}`}
         description={`Meet ${member.name}, ${member.role} at ${COMPANY.legalName}. Dedicated to engineering and design excellence.`}
@@ -139,196 +77,43 @@ const TeamDetails = () => {
           sameAs: socialEntries.map(([, url]) => url).filter(Boolean),
         }}
       />
+      <PageHero title={member.name.split(' ')} text={member.role} size="t-hero" view="garden" />
 
-      <PageHeader
-        eyebrow={member.role || 'Team profile'}
-        title={member.name}
-        breadcrumbs={[
-          { label: 'Team', to: '/team' },
-          { label: member.name },
-        ]}
-      />
-
-      <section className="section bg-white">
-        <div className="container-site grid lg:grid-cols-[340px_1fr] gap-12 lg:gap-16 items-start">
-          {/* Profile Card */}
-          <motion.aside
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="card overflow-hidden sticky top-28"
-          >
-            <div className="aspect-[4/4] bg-brand-light overflow-hidden flex items-center justify-center">
-              {member.image ? (
-                <img src={resolveMediaUrl(member.image)} alt={member.name} className="w-full h-full object-cover" />
-              ) : (
-                <span className="inline-flex w-24 h-24 items-center justify-center rounded-full bg-brand-navy text-white font-display text-4xl font-bold">
-                  {member.name?.charAt(0)}
-                </span>
-              )}
+      <section className="sec grid items-start gap-10 md:grid-cols-[46fr_54fr] md:gap-[6vw]">
+        <div className="mr-[var(--gut)] md:sticky md:top-28 md:mr-0">
+          {founder ? <FounderPhoto /> : (
+            <Shape src={member.image && resolveMediaUrl(member.image)} alt={member.name} shape="cut-tr" className="aspect-[4/5]">
+              <span className="t-hero grid h-full place-items-center text-muted" aria-hidden="true">{first[0]}</span>
+            </Shape>
+          )}
+        </div>
+        <div className="px-[var(--gut)] md:pl-0">
+          <LitText className="t-2">{founder ? `${first} founded ${COMPANY.shortName} and works with clients from the first conversation to launch.` : `${first} is part of the team at ${COMPANY.shortName}.`}</LitText>
+          {member.bio && <p className="copy mt-7 !max-w-[62ch]">{member.bio}</p>}
+          {member.skills?.length > 0 && (
+            <>
+              <h2 className="t-3 mt-12">What {first} works on</h2>
+              <ul className="rows rows-end mt-5">
+                {member.skills.map((s) => <li key={s.id || s.name} className="py-4">{s.name}</li>)}
+              </ul>
+            </>
+          )}
+          {socialEntries.length > 0 && (
+            <div className="mt-8 flex flex-wrap gap-x-8 gap-y-3">
+              {socialEntries.map(([label, url]) => <Ring key={label} href={url} icon={ArrowUpRight}>{label}</Ring>)}
             </div>
-            <div className="p-7">
-              <h2 className="font-display text-xl font-bold text-ink">{member.name}</h2>
-              <p className="text-sm font-medium text-brand-rose mt-0.5">{member.role}</p>
-
-              <div className="mt-6 pt-6 border-t border-line space-y-3 text-sm text-ink-muted">
-                {member.email && (
-                  <a href={`mailto:${member.email}`} className="flex items-center gap-3 hover:text-brand-rose transition-colors">
-                    <Mail size={16} className="text-brand-rose shrink-0" />
-                    <span className="truncate">{member.email}</span>
-                  </a>
-                )}
-                {member.phone && (
-                  <a href={`tel:${member.phone}`} className="flex items-center gap-3 hover:text-brand-rose transition-colors">
-                    <Phone size={16} className="text-brand-rose shrink-0" />
-                    <span>{member.phone}</span>
-                  </a>
-                )}
-                {member.experience && (
-                  <div className="flex items-center gap-3">
-                    <Briefcase size={16} className="text-brand-rose shrink-0" />
-                    <span>{member.experience} Experience</span>
-                  </div>
-                )}
-              </div>
-
-              {socialEntries.length > 0 && (
-                <div className="mt-6 pt-6 border-t border-line flex gap-2">
-                  {socialEntries.map(([platform, url]) => {
-                    const Icon = SocialIconMap[platform];
-                    return Icon && url ? (
-                      <a
-                        key={platform}
-                        href={url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`${member.name} on ${platform}`}
-                        className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-line text-ink-muted hover:border-brand-rose hover:text-brand-rose transition-colors"
-                      >
-                        <Icon size={15} />
-                      </a>
-                    ) : null;
-                  })}
-                </div>
-              )}
-            </div>
-          </motion.aside>
-
-          {/* Bio, Skills & Direct Message */}
-          <div className="space-y-12">
-            <div>
-              <span className="eyebrow">Biography</span>
-              <h2 className="heading-lg mt-3 mb-5">About {member.name}</h2>
-              {member.bio && <p className="lead">{member.bio}</p>}
-              <p className="mt-4 text-ink-muted leading-relaxed">
-                As part of {COMPANY.legalName}, {member.name} partners closely with clients from discovery through launch to deliver reliable, well-crafted digital systems.
-              </p>
-            </div>
-
-            {Array.isArray(member.skills) && member.skills.length > 0 && (
-              <div className="pt-10 border-t border-line">
-                <h3 className="heading-md mb-6">Core competencies</h3>
-                <div className="grid sm:grid-cols-2 gap-x-10 gap-y-6">
-                  {member.skills.map((skill, idx) => (
-                    <div key={idx}>
-                      <div className="flex justify-between mb-2 text-sm font-semibold text-ink">
-                        <span>{skill.name}</span>
-                        <span className="text-ink-subtle">{skill.level}%</span>
-                      </div>
-                      <div className="w-full bg-brand-light rounded-full h-2 overflow-hidden">
-                        <motion.div
-                          initial={{ width: 0 }}
-                          whileInView={{ width: `${skill.level}%` }}
-                          viewport={{ once: true }}
-                          transition={{ duration: 0.8, ease: 'easeOut' }}
-                          className="bg-brand-rose h-full rounded-full"
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Direct Contact Form */}
-            <div className="rounded-2xl bg-brand-navy text-white p-8 md:p-10 relative overflow-hidden">
-              <div
-                className="absolute -top-24 -right-24 w-64 h-64 bg-brand-rose/25 rounded-full blur-3xl pointer-events-none"
-                aria-hidden="true"
-              />
-              <div className="relative">
-                <span className="eyebrow !text-white/70">Direct message</span>
-                <h3 className="heading-md !text-white mt-3">Contact {member.name}</h3>
-
-                <form onSubmit={handleSubmit} className="mt-7 grid sm:grid-cols-2 gap-4">
-                  <input
-                    type="text"
-                    name="name"
-                    value={formData.name}
-                    onChange={handleChange}
-                    placeholder="Your name *"
-                    required
-                    className="rounded-lg border border-white/15 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/45 focus:outline-none focus:border-brand-rose"
-                  />
-                  <input
-                    type="email"
-                    name="email"
-                    value={formData.email}
-                    onChange={handleChange}
-                    placeholder="Work email *"
-                    required
-                    className="rounded-lg border border-white/15 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/45 focus:outline-none focus:border-brand-rose"
-                  />
-                  <div className="sm:col-span-2">
-                    <textarea
-                      name="message"
-                      value={formData.message}
-                      onChange={handleChange}
-                      rows="4"
-                      placeholder="Write your message *"
-                      required
-                      className="w-full rounded-lg border border-white/15 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/45 focus:outline-none focus:border-brand-rose"
-                    />
-                  </div>
-
-                  <div className="sm:col-span-2 overflow-x-auto">
-                    <ReCAPTCHA ref={captchaRef} sitekey={import.meta.env.VITE_RECAPTCHA_SITE_KEY} theme="dark" />
-                  </div>
-
-                  <div className="sm:col-span-2">
-                    <button
-                      type="submit"
-                      disabled={status === 'loading' || status === 'success'}
-                      className={`w-full sm:w-auto px-7 py-3.5 rounded-lg font-semibold text-sm transition flex items-center justify-center gap-2 ${status === 'success'
-                        ? 'bg-emerald-600 text-white cursor-default'
-                        : status === 'error'
-                          ? 'bg-red-600 text-white'
-                          : 'bg-brand-rose text-white hover:bg-brand-rose-dark'
-                        }`}
-                    >
-                      {status === 'loading' ? (
-                        <Loader2 className="animate-spin" size={16} />
-                      ) : status === 'success' ? (
-                        <>
-                          <CheckCircle size={16} /> Message Sent
-                        </>
-                      ) : status === 'error' ? (
-                        <>
-                          <AlertCircle size={16} /> Failed — Try Again
-                        </>
-                      ) : (
-                        <>
-                          Send Message <Send size={15} />
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          </div>
+          )}
         </div>
       </section>
-    </div>
+
+      <section className="sec wrap grid gap-10 bg-panel md:grid-cols-2 md:gap-[6vw]">
+        <div>
+          <Lines lines={['Write to', first]} />
+          <p className="copy mt-5">Your message goes straight to {first}.</p>
+        </div>
+        <EnquiryForm source="Team Profile Page" service={`Direct Message for ${member.name}`} />
+      </section>
+    </>
   );
 };
 
